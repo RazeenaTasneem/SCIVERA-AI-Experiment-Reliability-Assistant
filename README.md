@@ -44,6 +44,31 @@ Planned capabilities:
 - AI: Lightweight, explainable data-quality analysis
 - Data visualization: Real-time measurement display
 
+
+## System Architecture
+
+The following diagram illustrates the planned SciVera architecture, from smartphone sensor acquisition to experiment reliability assessment and student feedback.
+
+```mermaid
+flowchart TD
+    A[Student] --> B[SciVera Android App]
+    B --> C[Experiment Selection]
+    C --> D[Physics Motion Experiment]
+    D --> E[Accelerometer and Gyroscope]
+    E --> F[Sensor Data Acquisition]
+    F --> G[Data Preprocessing]
+    G --> H[Data Quality Analysis]
+    H --> I[Experiment Assessment Engine]
+    I --> J[VALID / REPEAT / INCONCLUSIVE]
+    J --> K[AI-Assisted Error Explanation]
+    K --> L[Corrective Recommendations]
+    L --> M[Experiment Quality Report]
+    M --> B
+```
+
+*This architecture represents the proposed initial prototype and will evolve during development.*
+
+
 ## Future Scope
 
 SciVera aims to expand into:

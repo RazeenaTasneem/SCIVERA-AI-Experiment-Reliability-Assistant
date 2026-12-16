@@ -45,6 +45,7 @@ fun ExperimentDetailScreen(
     onBackClick: () -> Unit,
     onContinueToCapture: () -> Unit,
     onOpenManualEntry: () -> Unit,
+    onRunValidation: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -228,7 +229,7 @@ fun ExperimentDetailScreen(
                 }
             }
 
-            // 7. Continue & Manual Entry Buttons
+            // 7. Action Buttons (Capture, Manual Entry, Run Validation & View Report)
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
@@ -243,6 +244,16 @@ fun ExperimentDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = "Record Measurements & Observations")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onRunValidation,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiary
+                    )
+                ) {
+                    Text(text = "Run Reliability Check & View Report")
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             }

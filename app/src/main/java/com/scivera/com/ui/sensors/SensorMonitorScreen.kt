@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,8 @@ import com.scivera.com.domain.validation.RuleBasedValidationEngine
 
 @Composable
 fun SensorMonitorScreen(
+    session: ExperimentSession?,
+    onSessionUpdated: (ExperimentSession) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -47,10 +50,17 @@ fun SensorMonitorScreen(
 
     val sensorData by sensorCollector.sensorData.collectAsState()
 
-    var selectedSubject by remember { mutableStateOf(ExperimentSubject.PHYSICS) }
-    var manualMeasurements by remember { mutableStateOf(emptyList<ManualMeasurement>()) }
+    var selectedSubject by remember(session) { mutableStateOf(session?.subject ?: ExperimentSubject.PHYSICS) }
+    var manualMeasurements by remember(session) { mutableStateOf(session?.manualMeasurements ?: emptyList()) }
     var assessment by remember { mutableStateOf<ReliabilityAssessment?>(null) }
     val scrollState = rememberScrollState()
+
+    // Sync sensorData into active session immutably when readings update
+    LaunchedEffect(sensorData) {
+        if (session != null && sensorData.sampleCount > 0) {
+            onSessionUpdated(session.copy(sensorData = sensorData))
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -121,6 +131,9 @@ fun SensorMonitorScreen(
                         sensorCollector.clearReadings()
                         manualMeasurements = emptyList()
                         assessment = null
+                        if (session != null) {
+                            onSessionUpdated(session.copy(sensorData = sensorData, manualMeasurements = emptyList()))
+                        }
                     },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -202,11 +215,15 @@ fun SensorMonitorScreen(
                                     ExperimentSubject.CHEMISTRY -> "°C"
                                     ExperimentSubject.BIOLOGY -> "mm"
                                 }
-                                manualMeasurements = manualMeasurements + ManualMeasurement(
+                                val newMeas = ManualMeasurement(
                                     parameterName = "${selectedSubject.displayName} Trial ${manualMeasurements.size + 1}",
                                     value = newValue,
                                     unit = unit
                                 )
+                                manualMeasurements = manualMeasurements + newMeas
+                                if (session != null) {
+                                    onSessionUpdated(session.copy(manualMeasurements = manualMeasurements))
+                                }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -215,13 +232,17 @@ fun SensorMonitorScreen(
 
                         Button(
                             onClick = {
-                                val session = ExperimentSession(
-                                    name = "Test ${selectedSubject.displayName} Trial",
+                                val currentSession = session ?: ExperimentSession(
+                                    name = "Quick Sensor Test",
+                                    subject = selectedSubject
+                                )
+                                val sessionToValidate = currentSession.copy(
                                     subject = selectedSubject,
                                     sensorData = sensorData,
                                     manualMeasurements = manualMeasurements
                                 )
-                                assessment = validationEngine.validateSession(session)
+                                assessment = validationEngine.validateSession(sessionToValidate)
+                                onSessionUpdated(sessionToValidate)
                             },
                             modifier = Modifier.weight(1f)
                         ) {

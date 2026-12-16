@@ -16,11 +16,13 @@ import com.scivera.com.data.model.ExperimentItem
 import com.scivera.com.data.model.ExperimentSession
 import com.scivera.com.data.model.ExperimentSubject
 import com.scivera.com.data.model.ImageReference
+import com.scivera.com.domain.validation.RuleBasedValidationEngine
 import com.scivera.com.ui.screens.CameraCaptureScreen
 import com.scivera.com.ui.screens.ExperimentDetailScreen
 import com.scivera.com.ui.screens.HomeScreen
 import com.scivera.com.ui.screens.ManualEntryScreen
 import com.scivera.com.ui.screens.PhotoPreviewScreen
+import com.scivera.com.ui.screens.ReportScreen
 import com.scivera.com.ui.screens.SubjectExperimentsScreen
 import com.scivera.com.ui.sensors.SensorMonitorScreen
 import com.scivera.com.ui.theme.SciVeraTheme
@@ -33,6 +35,7 @@ sealed interface Screen {
     data class CameraCapture(val experiment: ExperimentItem) : Screen
     data class PhotoPreview(val experiment: ExperimentItem, val imageUri: String) : Screen
     data class ManualEntry(val experiment: ExperimentItem) : Screen
+    data class Report(val experiment: ExperimentItem) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -53,6 +56,7 @@ class MainActivity : ComponentActivity() {
                         is Screen.CameraCapture -> Screen.ExperimentDetails(screen.experiment)
                         is Screen.PhotoPreview -> Screen.CameraCapture(screen.experiment)
                         is Screen.ManualEntry -> Screen.ExperimentDetails(screen.experiment)
+                        is Screen.Report -> Screen.ExperimentDetails(screen.experiment)
                         is Screen.Home -> Screen.Home
                     }
                 }
@@ -65,6 +69,12 @@ class MainActivity : ComponentActivity() {
                                     currentScreen = Screen.SubjectSelection(subject)
                                 },
                                 onOpenSensorMonitor = {
+                                    if (activeSession == null) {
+                                        activeSession = ExperimentSession(
+                                            name = "Live Sensor Monitor",
+                                            subject = ExperimentSubject.PHYSICS
+                                        )
+                                    }
                                     currentScreen = Screen.SensorMonitor
                                 },
                                 modifier = Modifier.padding(innerPadding)
@@ -72,6 +82,10 @@ class MainActivity : ComponentActivity() {
                         }
                         is Screen.SensorMonitor -> {
                             SensorMonitorScreen(
+                                session = activeSession,
+                                onSessionUpdated = { updatedSession ->
+                                    activeSession = updatedSession
+                                },
                                 modifier = Modifier.padding(innerPadding)
                             )
                         }
@@ -101,6 +115,16 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onOpenManualEntry = {
                                     currentScreen = Screen.ManualEntry(screen.experiment)
+                                },
+                                onRunValidation = {
+                                    val engine = RuleBasedValidationEngine()
+                                    val sessionToValidate = activeSession ?: ExperimentSession(
+                                        name = screen.experiment.title,
+                                        subject = screen.experiment.subject
+                                    )
+                                    val assessment = engine.validateSession(sessionToValidate)
+                                    activeSession = sessionToValidate.copy(assessment = assessment)
+                                    currentScreen = Screen.Report(screen.experiment)
                                 },
                                 modifier = Modifier.padding(innerPadding)
                             )
@@ -144,6 +168,15 @@ class MainActivity : ComponentActivity() {
                                 onSessionUpdated = { updatedSession ->
                                     activeSession = updatedSession
                                 },
+                                onBackClick = {
+                                    currentScreen = Screen.ExperimentDetails(screen.experiment)
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+                        is Screen.Report -> {
+                            ReportScreen(
+                                session = activeSession,
                                 onBackClick = {
                                     currentScreen = Screen.ExperimentDetails(screen.experiment)
                                 },

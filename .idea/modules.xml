@@ -2,7 +2,11 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/SCIVERA-AI-Experiment-Reliability-Assistant.iml" filepath="$PROJECT_DIR$/.idea/SCIVERA-AI-Experiment-Reliability-Assistant.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/SciVera.iml" filepath="$PROJECT_DIR$/.idea/modules/SciVera.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/SciVera.app.iml" filepath="$PROJECT_DIR$/.idea/modules/app/SciVera.app.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/SciVera.app.androidTest.iml" filepath="$PROJECT_DIR$/.idea/modules/app/SciVera.app.androidTest.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/SciVera.app.main.iml" filepath="$PROJECT_DIR$/.idea/modules/app/SciVera.app.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/SciVera.app.unitTest.iml" filepath="$PROJECT_DIR$/.idea/modules/app/SciVera.app.unitTest.iml" />
     </modules>
   </component>
 </project>

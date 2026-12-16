@@ -19,6 +19,7 @@ import com.scivera.com.data.model.ImageReference
 import com.scivera.com.ui.screens.CameraCaptureScreen
 import com.scivera.com.ui.screens.ExperimentDetailScreen
 import com.scivera.com.ui.screens.HomeScreen
+import com.scivera.com.ui.screens.ManualEntryScreen
 import com.scivera.com.ui.screens.PhotoPreviewScreen
 import com.scivera.com.ui.screens.SubjectExperimentsScreen
 import com.scivera.com.ui.sensors.SensorMonitorScreen
@@ -31,6 +32,7 @@ sealed interface Screen {
     data class ExperimentDetails(val experiment: ExperimentItem) : Screen
     data class CameraCapture(val experiment: ExperimentItem) : Screen
     data class PhotoPreview(val experiment: ExperimentItem, val imageUri: String) : Screen
+    data class ManualEntry(val experiment: ExperimentItem) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -50,6 +52,7 @@ class MainActivity : ComponentActivity() {
                         is Screen.ExperimentDetails -> Screen.SubjectSelection(screen.experiment.subject)
                         is Screen.CameraCapture -> Screen.ExperimentDetails(screen.experiment)
                         is Screen.PhotoPreview -> Screen.CameraCapture(screen.experiment)
+                        is Screen.ManualEntry -> Screen.ExperimentDetails(screen.experiment)
                         is Screen.Home -> Screen.Home
                     }
                 }
@@ -96,6 +99,9 @@ class MainActivity : ComponentActivity() {
                                 onContinueToCapture = {
                                     currentScreen = Screen.CameraCapture(screen.experiment)
                                 },
+                                onOpenManualEntry = {
+                                    currentScreen = Screen.ManualEntry(screen.experiment)
+                                },
                                 modifier = Modifier.padding(innerPadding)
                             )
                         }
@@ -126,6 +132,15 @@ class MainActivity : ComponentActivity() {
                                     activeSession = activeSession?.let { session ->
                                         session.copy(setupImages = session.setupImages + imageRef)
                                     }
+                                    currentScreen = Screen.ExperimentDetails(screen.experiment)
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+                        is Screen.ManualEntry -> {
+                            ManualEntryScreen(
+                                experiment = screen.experiment,
+                                onBackClick = {
                                     currentScreen = Screen.ExperimentDetails(screen.experiment)
                                 },
                                 modifier = Modifier.padding(innerPadding)

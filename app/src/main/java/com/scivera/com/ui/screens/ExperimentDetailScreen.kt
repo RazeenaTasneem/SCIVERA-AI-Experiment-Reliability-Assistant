@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,22 +30,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.scivera.com.data.model.ExperimentItem
-import kotlinx.coroutines.launch
+import com.scivera.com.data.model.ExperimentSession
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExperimentDetailScreen(
     experiment: ExperimentItem,
+    session: ExperimentSession?,
     onBackClick: () -> Unit,
+    onContinueToCapture: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
     // Interactive equipment checklist state
     val checkedEquipment = remember(experiment.id) {
@@ -77,7 +78,7 @@ fun ExperimentDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(16.dp)
         ) {
-            // 1. Header Info Card
+            // 1. Header Info Card & Setup Photos Counter
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -111,6 +112,22 @@ fun ExperimentDetailScreen(
                             text = experiment.description,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoCamera,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Setup Photos Accepted: ${session?.setupImages?.size ?: 0}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -213,11 +230,7 @@ fun ExperimentDetailScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Experiment capture & camera integration will be implemented in Phase 3.")
-                        }
-                    },
+                    onClick = onContinueToCapture,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = "Continue to Experiment Capture")

@@ -13,9 +13,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.scivera.com.data.model.ExperimentItem
+import com.scivera.com.data.model.ExperimentSession
 import com.scivera.com.data.model.ExperimentSubject
+import com.scivera.com.data.model.ImageReference
+import com.scivera.com.ui.screens.CameraCaptureScreen
 import com.scivera.com.ui.screens.ExperimentDetailScreen
 import com.scivera.com.ui.screens.HomeScreen
+import com.scivera.com.ui.screens.PhotoPreviewScreen
 import com.scivera.com.ui.screens.SubjectExperimentsScreen
 import com.scivera.com.ui.sensors.SensorMonitorScreen
 import com.scivera.com.ui.theme.SciVeraTheme
@@ -25,6 +29,8 @@ sealed interface Screen {
     data object SensorMonitor : Screen
     data class SubjectSelection(val subject: ExperimentSubject) : Screen
     data class ExperimentDetails(val experiment: ExperimentItem) : Screen
+    data class CameraCapture(val experiment: ExperimentItem) : Screen
+    data class PhotoPreview(val experiment: ExperimentItem, val imageUri: String) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -34,6 +40,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SciVeraTheme {
                 var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
+                var activeSession by remember { mutableStateOf<ExperimentSession?>(null) }
 
                 // Handle system back press hierarchy
                 androidx.activity.compose.BackHandler(enabled = currentScreen != Screen.Home) {
@@ -41,6 +48,8 @@ class MainActivity : ComponentActivity() {
                         is Screen.SensorMonitor -> Screen.Home
                         is Screen.SubjectSelection -> Screen.Home
                         is Screen.ExperimentDetails -> Screen.SubjectSelection(screen.experiment.subject)
+                        is Screen.CameraCapture -> Screen.ExperimentDetails(screen.experiment)
+                        is Screen.PhotoPreview -> Screen.CameraCapture(screen.experiment)
                         is Screen.Home -> Screen.Home
                     }
                 }
@@ -68,6 +77,10 @@ class MainActivity : ComponentActivity() {
                                 subject = screen.subject,
                                 onBackClick = { currentScreen = Screen.Home },
                                 onExperimentSelected = { experiment ->
+                                    activeSession = ExperimentSession(
+                                        name = experiment.title,
+                                        subject = experiment.subject
+                                    )
                                     currentScreen = Screen.ExperimentDetails(experiment)
                                 },
                                 modifier = Modifier.padding(innerPadding)
@@ -76,8 +89,44 @@ class MainActivity : ComponentActivity() {
                         is Screen.ExperimentDetails -> {
                             ExperimentDetailScreen(
                                 experiment = screen.experiment,
+                                session = activeSession,
                                 onBackClick = {
                                     currentScreen = Screen.SubjectSelection(screen.experiment.subject)
+                                },
+                                onContinueToCapture = {
+                                    currentScreen = Screen.CameraCapture(screen.experiment)
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+                        is Screen.CameraCapture -> {
+                            CameraCaptureScreen(
+                                experiment = screen.experiment,
+                                onBackClick = {
+                                    currentScreen = Screen.ExperimentDetails(screen.experiment)
+                                },
+                                onPhotoCaptured = { uri ->
+                                    currentScreen = Screen.PhotoPreview(screen.experiment, uri)
+                                },
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
+                        is Screen.PhotoPreview -> {
+                            PhotoPreviewScreen(
+                                experiment = screen.experiment,
+                                imageUri = screen.imageUri,
+                                onRetake = {
+                                    currentScreen = Screen.CameraCapture(screen.experiment)
+                                },
+                                onAccept = {
+                                    val imageRef = ImageReference(
+                                        uriString = screen.imageUri,
+                                        label = "Setup Photo"
+                                    )
+                                    activeSession = activeSession?.let { session ->
+                                        session.copy(setupImages = session.setupImages + imageRef)
+                                    }
+                                    currentScreen = Screen.ExperimentDetails(screen.experiment)
                                 },
                                 modifier = Modifier.padding(innerPadding)
                             )

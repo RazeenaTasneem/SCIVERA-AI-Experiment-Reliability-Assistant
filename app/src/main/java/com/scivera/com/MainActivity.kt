@@ -140,6 +140,10 @@ class MainActivity : ComponentActivity() {
                         is Screen.ManualEntry -> {
                             ManualEntryScreen(
                                 experiment = screen.experiment,
+                                session = activeSession,
+                                onSessionUpdated = { updatedSession ->
+                                    activeSession = updatedSession
+                                },
                                 onBackClick = {
                                     currentScreen = Screen.ExperimentDetails(screen.experiment)
                                 },

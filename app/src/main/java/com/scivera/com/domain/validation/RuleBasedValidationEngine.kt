@@ -67,13 +67,12 @@ class RuleBasedValidationEngine : ValidationEngine {
         if (disciplinePassed) passedRules++
 
         // Verdict & Score Calculation
-        // Score is transparently defined as: (passedRules / totalRulesEvaluated) * 100
         val errorCount = issues.count { it.severity == IssueSeverity.ERROR }
         val warningCount = issues.count { it.severity == IssueSeverity.WARNING }
 
         val verdict = when {
             errorCount > 0 -> ReliabilityVerdict.INCONCLUSIVE
-            warningCount >= 2 -> ReliabilityVerdict.REPEAT
+            !disciplinePassed || warningCount >= 2 -> ReliabilityVerdict.REPEAT
             else -> ReliabilityVerdict.VALID
         }
 

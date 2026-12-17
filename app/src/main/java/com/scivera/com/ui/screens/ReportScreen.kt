@@ -35,23 +35,29 @@ import com.scivera.com.data.model.ExperimentSubject
 import com.scivera.com.data.model.IssueSeverity
 import com.scivera.com.data.model.ReliabilityAssessment
 import com.scivera.com.data.model.ReliabilityVerdict
-import com.scivera.com.domain.validation.RuleBasedValidationEngine
+import com.scivera.com.domain.report.DefaultReportPresenter
+import com.scivera.com.domain.report.ReportPresenter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportScreen(
     session: ExperimentSession?,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    reportPresenter: ReportPresenter = remember { DefaultReportPresenter() }
 ) {
-    val validationEngine = remember { RuleBasedValidationEngine() }
     val currentSession = session ?: ExperimentSession(
         name = "Sample Experiment",
         subject = ExperimentSubject.PHYSICS
     )
-    val assessment = remember(currentSession) {
-        currentSession.assessment ?: validationEngine.validateSession(currentSession)
+    val reportData = remember(currentSession) {
+        reportPresenter.buildReportData(currentSession)
     }
+    val assessment = reportData.session.assessment ?: ReliabilityAssessment(
+        verdict = ReliabilityVerdict.INCONCLUSIVE,
+        scorePercentage = 0,
+        summaryExplanation = "Validation not executed."
+    )
 
     val verdictColor = when (assessment.verdict) {
         ReliabilityVerdict.VALID -> MaterialTheme.colorScheme.primaryContainer
@@ -135,13 +141,8 @@ fun ReportScreen(
                             )
                             Column {
                                 Text(
-                                    text = "Verdict: ${assessment.verdict.displayName}",
+                                    text = reportData.headlineVerdict,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = verdictTextColor
-                                )
-                                Text(
-                                    text = "Confidence Score: ${assessment.scorePercentage}%",
-                                    style = MaterialTheme.typography.titleMedium,
                                     color = verdictTextColor
                                 )
                             }
@@ -217,14 +218,14 @@ fun ReportScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        if (assessment.recommendations.isEmpty()) {
+                        if (reportData.actionItems.isEmpty()) {
                             Text(
                                 text = "Follow standard laboratory procedures and maintain apparatus stability.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            assessment.recommendations.forEach { rec ->
+                            reportData.actionItems.forEach { rec ->
                                 Text(
                                     text = "• $rec",
                                     style = MaterialTheme.typography.bodyMedium,

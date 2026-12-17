@@ -29,7 +29,7 @@ import com.scivera.com.ui.theme.SciVeraTheme
 
 sealed interface Screen {
     data object Home : Screen
-    data object SensorMonitor : Screen
+    data class SensorMonitor(val experiment: ExperimentItem? = null) : Screen
     data class SubjectSelection(val subject: ExperimentSubject) : Screen
     data class ExperimentDetails(val experiment: ExperimentItem) : Screen
     data class CameraCapture(val experiment: ExperimentItem) : Screen
@@ -50,7 +50,13 @@ class MainActivity : ComponentActivity() {
                 // Handle system back press hierarchy
                 androidx.activity.compose.BackHandler(enabled = currentScreen != Screen.Home) {
                     currentScreen = when (val screen = currentScreen) {
-                        is Screen.SensorMonitor -> Screen.Home
+                        is Screen.SensorMonitor -> {
+                            if (screen.experiment != null) {
+                                Screen.ExperimentDetails(screen.experiment)
+                            } else {
+                                Screen.Home
+                            }
+                        }
                         is Screen.SubjectSelection -> Screen.Home
                         is Screen.ExperimentDetails -> Screen.SubjectSelection(screen.experiment.subject)
                         is Screen.CameraCapture -> Screen.ExperimentDetails(screen.experiment)
@@ -69,13 +75,13 @@ class MainActivity : ComponentActivity() {
                                     currentScreen = Screen.SubjectSelection(subject)
                                 },
                                 onOpenSensorMonitor = {
-                                    if (activeSession == null) {
+                                    if (activeSession == null || activeSession?.name != "Live Sensor Monitor") {
                                         activeSession = ExperimentSession(
                                             name = "Live Sensor Monitor",
                                             subject = ExperimentSubject.PHYSICS
                                         )
                                     }
-                                    currentScreen = Screen.SensorMonitor
+                                    currentScreen = Screen.SensorMonitor()
                                 },
                                 modifier = Modifier.padding(innerPadding)
                             )
@@ -85,6 +91,13 @@ class MainActivity : ComponentActivity() {
                                 session = activeSession,
                                 onSessionUpdated = { updatedSession ->
                                     activeSession = updatedSession
+                                },
+                                onBackClick = {
+                                    currentScreen = if (screen.experiment != null) {
+                                        Screen.ExperimentDetails(screen.experiment)
+                                    } else {
+                                        Screen.Home
+                                    }
                                 },
                                 modifier = Modifier.padding(innerPadding)
                             )
@@ -112,6 +125,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onContinueToCapture = {
                                     currentScreen = Screen.CameraCapture(screen.experiment)
+                                },
+                                onOpenSensorMonitor = {
+                                    currentScreen = Screen.SensorMonitor(screen.experiment)
                                 },
                                 onOpenManualEntry = {
                                     currentScreen = Screen.ManualEntry(screen.experiment)
@@ -153,9 +169,11 @@ class MainActivity : ComponentActivity() {
                                         uriString = screen.imageUri,
                                         label = "Setup Photo"
                                     )
-                                    activeSession = activeSession?.let { session ->
-                                        session.copy(setupImages = session.setupImages + imageRef)
-                                    }
+                                    val current = activeSession ?: ExperimentSession(
+                                        name = screen.experiment.title,
+                                        subject = screen.experiment.subject
+                                    )
+                                    activeSession = current.copy(setupImages = current.setupImages + imageRef)
                                     currentScreen = Screen.ExperimentDetails(screen.experiment)
                                 },
                                 modifier = Modifier.padding(innerPadding)

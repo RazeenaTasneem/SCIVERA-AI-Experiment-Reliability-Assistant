@@ -10,13 +10,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,16 +40,19 @@ import androidx.compose.ui.unit.dp
 import com.scivera.com.data.model.ExperimentSession
 import com.scivera.com.data.model.ExperimentSubject
 import com.scivera.com.data.model.ManualMeasurement
+import com.scivera.com.data.model.PhoneSensorData
 import com.scivera.com.data.model.ReliabilityAssessment
 import com.scivera.com.data.model.ReliabilityVerdict
 import com.scivera.com.domain.sensor.AndroidSensorCollector
 import com.scivera.com.domain.sensor.SensorCollector
 import com.scivera.com.domain.validation.RuleBasedValidationEngine
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SensorMonitorScreen(
     session: ExperimentSession?,
     onSessionUpdated: (ExperimentSession) -> Unit,
+    onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -49,16 +60,18 @@ fun SensorMonitorScreen(
     val validationEngine = remember { RuleBasedValidationEngine() }
 
     val sensorData by sensorCollector.sensorData.collectAsState()
+    val latestSession by rememberUpdatedState(session)
 
-    var selectedSubject by remember(session) { mutableStateOf(session?.subject ?: ExperimentSubject.PHYSICS) }
-    var manualMeasurements by remember(session) { mutableStateOf(session?.manualMeasurements ?: emptyList()) }
-    var assessment by remember { mutableStateOf<ReliabilityAssessment?>(null) }
+    var selectedSubject by remember(session?.id) { mutableStateOf(session?.subject ?: ExperimentSubject.PHYSICS) }
+    var manualMeasurements by remember(session?.id) { mutableStateOf(session?.manualMeasurements ?: emptyList()) }
+    var assessment by remember(session?.id) { mutableStateOf<ReliabilityAssessment?>(session?.assessment) }
     val scrollState = rememberScrollState()
 
     // Sync sensorData into active session immutably when readings update
     LaunchedEffect(sensorData) {
-        if (session != null && sensorData.sampleCount > 0) {
-            onSessionUpdated(session.copy(sensorData = sensorData))
+        val currentSession = latestSession
+        if (currentSession != null && sensorData.sampleCount > 0) {
+            onSessionUpdated(currentSession.copy(sensorData = sensorData))
         }
     }
 
@@ -68,10 +81,28 @@ fun SensorMonitorScreen(
         }
     }
 
-    Surface(
+    Scaffold(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+        topBar = {
+            TopAppBar(
+                title = { Text(session?.name ?: "Sensor Monitor") },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            color = MaterialTheme.colorScheme.background
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -128,11 +159,22 @@ fun SensorMonitorScreen(
 
                 OutlinedButton(
                     onClick = {
+                        val clearedSensorData = PhoneSensorData(
+                            isAccelerometerAvailable = sensorCollector.isAccelerometerAvailable(),
+                            isGyroscopeAvailable = sensorCollector.isGyroscopeAvailable(),
+                            isCollecting = sensorData.isCollecting
+                        )
                         sensorCollector.clearReadings()
                         manualMeasurements = emptyList()
                         assessment = null
                         if (session != null) {
-                            onSessionUpdated(session.copy(sensorData = sensorData, manualMeasurements = emptyList()))
+                            onSessionUpdated(
+                                session.copy(
+                                    sensorData = clearedSensorData,
+                                    manualMeasurements = emptyList(),
+                                    assessment = null
+                                )
+                            )
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -144,11 +186,16 @@ fun SensorMonitorScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Live Motion Sensor Data
+            val displayedSensorData = if (sensorData.sampleCount > 0) {
+                sensorData
+            } else {
+                session?.sensorData ?: sensorData
+            }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(text = "Live Motion Readings", style = MaterialTheme.typography.titleMedium)
-                    Text(text = "Accel Samples: ${sensorData.accelerometerReadings.size}")
-                    val latestAccel = sensorData.accelerometerReadings.lastOrNull()
+                    Text(text = "Accel Samples: ${displayedSensorData.accelerometerReadings.size}")
+                    val latestAccel = displayedSensorData.accelerometerReadings.lastOrNull()
                     if (latestAccel != null) {
                         Text(
                             text = "Latest Accel (m/s²): X=%.2f, Y=%.2f, Z=%.2f".format(
@@ -159,8 +206,8 @@ fun SensorMonitorScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Text(text = "Gyro Samples: ${sensorData.gyroscopeReadings.size}")
-                    val latestGyro = sensorData.gyroscopeReadings.lastOrNull()
+                    Text(text = "Gyro Samples: ${displayedSensorData.gyroscopeReadings.size}")
+                    val latestGyro = displayedSensorData.gyroscopeReadings.lastOrNull()
                     if (latestGyro != null) {
                         Text(
                             text = "Latest Gyro (rad/s): X=%.2f, Y=%.2f, Z=%.2f".format(
@@ -236,13 +283,19 @@ fun SensorMonitorScreen(
                                     name = "Quick Sensor Test",
                                     subject = selectedSubject
                                 )
+                                val effectiveSensorData = if (sensorData.sampleCount > 0) {
+                                    sensorData
+                                } else {
+                                    currentSession.sensorData
+                                }
                                 val sessionToValidate = currentSession.copy(
                                     subject = selectedSubject,
-                                    sensorData = sensorData,
+                                    sensorData = effectiveSensorData,
                                     manualMeasurements = manualMeasurements
                                 )
-                                assessment = validationEngine.validateSession(sessionToValidate)
-                                onSessionUpdated(sessionToValidate)
+                                val result = validationEngine.validateSession(sessionToValidate)
+                                assessment = result
+                                onSessionUpdated(sessionToValidate.copy(assessment = result))
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -291,6 +344,7 @@ fun SensorMonitorScreen(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,6 +45,7 @@ fun ExperimentDetailScreen(
     session: ExperimentSession?,
     onBackClick: () -> Unit,
     onContinueToCapture: () -> Unit,
+    onOpenSensorMonitor: () -> Unit = {},
     onOpenManualEntry: () -> Unit,
     onRunValidation: () -> Unit,
     modifier: Modifier = Modifier
@@ -126,8 +128,8 @@ fun ExperimentDetailScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Setup Photos Accepted: ${session?.setupImages?.size ?: 0}",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "Setup Photos: ${session?.setupImages?.size ?: 0} • Measurements: ${session?.manualMeasurements?.size ?: 0} • Sensor Samples: ${session?.sensorData?.sampleCount ?: 0}",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -237,6 +239,18 @@ fun ExperimentDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = "Continue to Experiment Capture")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenSensorMonitor,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Sensors,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Text(text = "Collect Motion Sensor Data")
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
